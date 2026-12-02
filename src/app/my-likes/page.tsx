@@ -11,6 +11,7 @@ import {
   fetchHumorPreferencesAction,
   type HumorPreference,
 } from '@/app/actions/captions/fetch-humor-preferences-action'
+import { classifyHumor } from '@/lib/classify-humor'
 
 type LikedCaption = {
   id: string
@@ -75,17 +76,23 @@ export default function MyLikesPage() {
         <h1 className="text-base sm:text-2xl font-normal flex items-center gap-2 text-primary">
           <ThumbsUp className="w-6 h-6" />
           My Likes
-          <span className="text-primary/75 text-base sm:text-lg">({captions.length})</span>
+          <span className="text-primary/75 text-base sm:text-lg">
+            ({captions.length})
+          </span>
         </h1>
 
         <p className="text-sm text-muted-foreground">
-          Captions you've upvoted. Your likes will help personalize future recommendations.
+          Explore your liked captions and humor styles. Your likes help personalize your For You feed.
         </p>
 
         {!loading && !error && (
           <div className="rounded-lg border border-primary/20 bg-background/30 p-4 max-w-xs">
-            <p className="text-sm text-muted-foreground">Total captions upvoted</p>
-            <p className="text-3xl font-bold text-primary mt-1">{captions.length}</p>
+            <p className="text-sm text-muted-foreground">
+              Total captions upvoted
+            </p>
+            <p className="text-3xl font-bold text-primary mt-1">
+              {captions.length}
+            </p>
           </div>
         )}
       </div>
@@ -95,7 +102,9 @@ export default function MyLikesPage() {
         <div className="w-full max-w-7xl mx-auto px-4">
           <div className="rounded-lg border border-primary/20 bg-background/30 p-5 space-y-5">
             <div>
-              <h2 className="text-xl font-semibold text-primary">Your Top Humor Preferences</h2>
+              <h2 className="text-xl font-semibold text-primary">
+                Your Top Humor Preferences
+              </h2>
               <p className="text-sm text-muted-foreground mt-1">
                 Discover which humor styles you enjoy most based on your upvoted captions.
               </p>
@@ -106,12 +115,16 @@ export default function MyLikesPage() {
                 <div key={preference.style} className="space-y-2">
                   <div className="flex items-center justify-between gap-4">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm text-muted-foreground">#{index + 1}</span>
-                      <span className="text-sm font-medium capitalize">{preference.style}</span>
+                      <span className="text-sm text-muted-foreground">
+                        #{index + 1}
+                      </span>
+                      <span className="text-sm font-medium capitalize">
+                        {preference.style}
+                      </span>
                     </div>
 
                     <span className="text-sm text-muted-foreground">
-                      {preference.count} likes ({preference.percentage}%)
+                      {preference.count} {preference.count === 1 ? 'like' : 'likes'} ({preference.percentage}%)
                     </span>
                   </div>
 
@@ -135,14 +148,20 @@ export default function MyLikesPage() {
       )}
 
       {loading ? (
-        <p className="text-center text-muted-foreground">Loading your likes...</p>
+        <p className="text-center text-muted-foreground">
+          Loading your likes...
+        </p>
       ) : error ? (
         <p className="text-center text-destructive">{error}</p>
       ) : captions.length === 0 ? (
         <div className="text-center space-y-4 py-12">
           <ThumbsUp className="w-16 h-16 text-muted-foreground mx-auto" />
-          <p className="text-xl text-muted-foreground">No liked captions yet!</p>
-          <p className="text-sm text-muted-foreground">Start upvoting captions to see them here.</p>
+          <p className="text-xl text-muted-foreground">
+            No liked captions yet!
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Start upvoting captions to see them here.
+          </p>
         </div>
       ) : (
         <div className="w-full max-w-7xl mx-auto p-4">
@@ -155,8 +174,14 @@ export default function MyLikesPage() {
               >
                 <div className="relative bg-[#1a1a1a] rounded-lg overflow-hidden shadow-lg hover:shadow-xl transition-all duration-300 flex flex-col w-full sm:max-w-[350px] sm:mx-auto h-full">
                   <div className="p-3 flex items-center gap-2">
-                    <BrandImage variant="mark" alt="Crackd" className="w-6 h-6" />
-                    <span className="text-primary text-sm font-bold">Crackd</span>
+                    <BrandImage
+                      variant="mark"
+                      alt="Crackd"
+                      className="w-6 h-6"
+                    />
+                    <span className="text-primary text-sm font-bold">
+                      Crackd
+                    </span>
                   </div>
 
                   <div className="px-3 pb-3">
@@ -174,9 +199,16 @@ export default function MyLikesPage() {
                     />
                   </div>
 
-                  <div className="p-3 bg-[#1a1a1a] border-t border-white/10 flex items-center gap-2 text-primary">
-                    <ThumbsUp className="w-4 h-4 fill-current" />
-                    <span className="text-xs">Liked</span>
+                  {/* Humor category and liked indicator */}
+                  <div className="p-3 bg-[#1a1a1a] border-t border-white/10 flex items-center justify-between gap-2">
+                    <span className="text-xs text-gray-400 capitalize">
+                      {classifyHumor(caption.content)} Humor
+                    </span>
+
+                    <div className="flex items-center gap-2 text-primary">
+                      <ThumbsUp className="w-4 h-4 fill-current" />
+                      <span className="text-xs">Liked</span>
+                    </div>
                   </div>
                 </div>
               </div>
