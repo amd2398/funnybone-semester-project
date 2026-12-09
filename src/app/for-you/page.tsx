@@ -12,6 +12,7 @@ import {
   fetchHumorPreferencesAction,
   type HumorPreference,
 } from '@/app/actions/captions/fetch-humor-preferences-action'
+import { readHumorOverrides, type HumorOverrides } from '@/lib/humor-overrides'
 import { useToast } from '@/hooks/use-toast'
 
 type RecommendedCaption = Awaited<ReturnType<typeof fetchRecommendedCaptionsAction>>[number]
@@ -27,9 +28,11 @@ export default function ForYouPage() {
   const [visibleCount, setVisibleCount] = useState(8)
   const [refreshKey, setRefreshKey] = useState(0)
   const [votingIds, setVotingIds] = useState<string[]>([])
-  const pendingVotes = useRef(new Set<string>())
 
-  // Load personalized recommendations.
+  const pendingVotes = useRef(new Set<string>())
+  const humorOverridesRef = useRef<HumorOverrides>({})
+
+  // Load personalized recommendations using corrected humor labels.
   useEffect(() => {
     let active = true
 
@@ -40,14 +43,21 @@ export default function ForYouPage() {
       try {
         const auth = await checkAuthStatusAction()
 
-        if (!auth.isAuthenticated || auth.isAnonymous) {
+        if (!auth.isAuthenticated || auth.isAnonymous || !auth.userId) {
           router.push('/login')
           return
         }
 
+        // Retrieve the user's saved humor corrections.
+        const overrides = readHumorOverrides(auth.userId)
+
+        if (!active) return
+
+        humorOverridesRef.current = overrides
+
         const [recommended, humorPreferences] = await Promise.all([
-          fetchRecommendedCaptionsAction(50),
-          fetchHumorPreferencesAction(),
+          fetchRecommendedCaptionsAction(50, overrides),
+          fetchHumorPreferencesAction(overrides),
         ])
 
         if (active) {
@@ -93,7 +103,8 @@ export default function ForYouPage() {
       })
 
       try {
-        const updatedPreferences = await fetchHumorPreferencesAction()
+        // Preserve corrected labels when updating preferences.
+        const updatedPreferences = await fetchHumorPreferencesAction(humorOverridesRef.current)
 
         setPreferences(updatedPreferences)
       } catch (err) {
@@ -108,6 +119,7 @@ export default function ForYouPage() {
       })
     } finally {
       pendingVotes.current.delete(captionId)
+
       setVotingIds((previous) => previous.filter((id) => id !== captionId))
     }
   }
@@ -151,8 +163,8 @@ export default function ForYouPage() {
             {preferences.length > 0 ? (
               <>
                 <p className="text-sm text-muted-foreground">
-                  Your recommendations prioritize humor styles you enjoy. Refresh your feed to
-                  update the ranking.
+                  Your recommendations prioritize humor styles you enjoy, including any categories
+                  you have adjusted in My Likes. Refresh your feed to update the ranking.
                 </p>
 
                 <div className="flex flex-wrap gap-2">
@@ -201,14 +213,14 @@ export default function ForYouPage() {
           <p className="text-xl text-muted-foreground">No more recommendations in this batch!</p>
 
           <p className="text-sm text-muted-foreground">
-            Refresh your feed or explore more captions on Top 100.
+            Refresh your feed or explore more captions in General.
           </p>
 
           <button
-            onClick={() => router.push('/top-100')}
+            onClick={() => router.push('/')}
             className="px-6 py-2 rounded-full bg-primary/20 text-primary hover:bg-primary/30"
           >
-            Explore Top 100
+            Explore General
           </button>
         </div>
       ) : (

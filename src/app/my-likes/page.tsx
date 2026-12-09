@@ -1,4 +1,3 @@
-
 'use client'
 
 import { useEffect, useState, useMemo } from 'react'
@@ -9,18 +8,12 @@ import { CaptionModal } from '@/components/ui/caption-modal'
 import { checkAuthStatusAction } from '@/app/actions/auth/check-auth-status'
 import { fetchLikedCaptionsAction } from '@/app/actions/captions/fetch-liked-captions-action'
 import { classifyHumor, type HumorStyle } from '@/lib/classify-humor'
-
-const HUMOR_STYLES: HumorStyle[] = [
-  'sarcastic',
-  'relatable',
-  'absurd',
-  'wordplay',
-  'dark',
-  'wholesome',
-  'self-deprecating',
-  'satirical',
-  'general',
-]
+import {
+  HUMOR_STYLES,
+  readHumorOverrides,
+  saveHumorOverrides,
+  type HumorOverrides,
+} from '@/lib/humor-overrides'
 
 type LikedCaption = {
   id: string
@@ -31,9 +24,8 @@ type LikedCaption = {
 
 export default function MyLikesPage() {
   const [captions, setCaptions] = useState<LikedCaption[]>([])
-  const [humorOverrides, setHumorOverrides] = useState<
-    Record<string, HumorStyle>
-  >({})
+  const [humorOverrides, setHumorOverrides] = useState<HumorOverrides>({})
+  const [userId, setUserId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
@@ -47,7 +39,7 @@ export default function MyLikesPage() {
       try {
         const auth = await checkAuthStatusAction()
 
-        if (!auth.isAuthenticated || auth.isAnonymous) {
+        if (!auth.isAuthenticated || auth.isAnonymous || !auth.userId) {
           router.push('/login')
           return
         }
@@ -56,9 +48,12 @@ export default function MyLikesPage() {
 
         if (active) {
           setCaptions(results)
+          setUserId(auth.userId)
+          setHumorOverrides(readHumorOverrides(auth.userId))
         }
       } catch (err) {
         console.error('Failed to load likes:', err)
+
         if (active) {
           setError('Could not load your liked captions.')
         }
@@ -74,16 +69,14 @@ export default function MyLikesPage() {
     }
   }, [router])
 
-  // Recalculate humor preferences whenever a label changes.
+  // Recalculate preferences using corrected humor labels.
   const preferences = useMemo(() => {
     if (captions.length === 0) return []
 
     const counts = new Map<HumorStyle, number>()
 
     for (const caption of captions) {
-      const style =
-        humorOverrides[caption.id] ??
-        classifyHumor(caption.content ?? '')
+      const style = humorOverrides[caption.id] ?? classifyHumor(caption.content ?? '')
 
       counts.set(style, (counts.get(style) ?? 0) + 1)
     }
@@ -92,22 +85,27 @@ export default function MyLikesPage() {
       .map(([style, count]) => ({
         style,
         count,
-        percentage: Math.round(
-          (count / captions.length) * 100
-        ),
+        percentage: Math.round((count / captions.length) * 100),
       }))
       .sort((a, b) => b.count - a.count)
   }, [captions, humorOverrides])
 
-  // Update an individual caption's humor category.
-  function handleHumorChange(
-    captionId: string,
-    style: HumorStyle
-  ) {
-    setHumorOverrides((previous) => ({
-      ...previous,
+  // Save the user's corrected humor category.
+  function handleHumorChange(captionId: string, style: HumorStyle) {
+    if (!userId) return
+
+    const updated = {
+      ...humorOverrides,
       [captionId]: style,
-    }))
+    }
+
+    try {
+      saveHumorOverrides(userId, updated)
+      setHumorOverrides(updated)
+    } catch (err) {
+      console.error('Could not save humor correction:', err)
+      alert('Could not save your humor preference. Please try again.')
+    }
   }
 
   const visibleCaptions = captions.slice(0, visibleCount)
@@ -118,24 +116,18 @@ export default function MyLikesPage() {
         <h1 className="text-base sm:text-2xl font-normal flex items-center gap-2 text-primary">
           <ThumbsUp className="w-6 h-6" />
           My Likes
-          <span className="text-primary/75 text-base sm:text-lg">
-            ({captions.length})
-          </span>
+          <span className="text-primary/75 text-base sm:text-lg">({captions.length})</span>
         </h1>
 
         <p className="text-sm text-muted-foreground">
-          Explore your liked captions and humor styles.
-          Your likes help personalize your For You feed.
+          Explore your liked captions and humor styles. Your likes help personalize your For You
+          feed.
         </p>
 
         {!loading && !error && (
           <div className="rounded-lg border border-primary/20 bg-background/30 p-4 max-w-xs">
-            <p className="text-sm text-muted-foreground">
-              Total captions upvoted
-            </p>
-            <p className="text-3xl font-bold text-primary mt-1">
-              {captions.length}
-            </p>
+            <p className="text-sm text-muted-foreground">Total captions upvoted</p>
+            <p className="text-3xl font-bold text-primary mt-1">{captions.length}</p>
           </div>
         )}
       </div>
@@ -145,35 +137,24 @@ export default function MyLikesPage() {
         <div className="w-full max-w-7xl mx-auto px-4">
           <div className="rounded-lg border border-primary/20 bg-background/30 p-5 space-y-5">
             <div>
-              <h2 className="text-xl font-semibold text-primary">
-                Your Top Humor Preferences
-              </h2>
+              <h2 className="text-xl font-semibold text-primary">Your Top Humor Preferences</h2>
               <p className="text-sm text-muted-foreground mt-1">
-                Discover which humor styles you enjoy most
-                based on your upvoted captions.
+                Discover which humor styles you enjoy most based on your upvoted captions.
               </p>
             </div>
 
             <div className="space-y-4">
               {preferences.map((preference, index) => (
-                <div
-                  key={preference.style}
-                  className="space-y-2"
-                >
+                <div key={preference.style} className="space-y-2">
                   <div className="flex items-center justify-between gap-4">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm text-muted-foreground">
-                        #{index + 1}
-                      </span>
-                      <span className="text-sm font-medium capitalize">
-                        {preference.style}
-                      </span>
+                      <span className="text-sm text-muted-foreground">#{index + 1}</span>
+                      <span className="text-sm font-medium capitalize">{preference.style}</span>
                     </div>
 
                     <span className="text-sm text-muted-foreground">
-                      {preference.count}{' '}
-                      {preference.count === 1 ? 'like' : 'likes'}{' '}
-                      ({preference.percentage}%)
+                      {preference.count} {preference.count === 1 ? 'like' : 'likes'} (
+                      {preference.percentage}%)
                     </span>
                   </div>
 
@@ -190,8 +171,7 @@ export default function MyLikesPage() {
             </div>
 
             <p className="text-xs text-muted-foreground">
-              Preferences update automatically when you
-              change a caption's humor category.
+              Preferences update automatically when you change a caption&apos;s humor category.
             </p>
           </div>
         </div>
@@ -200,34 +180,23 @@ export default function MyLikesPage() {
       {/* Instructions for editing humor categories */}
       {!loading && !error && captions.length > 0 && (
         <div className="w-full max-w-7xl mx-auto px-4">
-          <h2 className="text-lg font-semibold text-primary">
-            Your Liked Captions
-          </h2>
+          <h2 className="text-lg font-semibold text-primary">Your Liked Captions</h2>
           <p className="text-sm text-muted-foreground mt-1">
-            Disagree with a humor label? Select a different
-            category to adjust your humor preference breakdown.
-            Changes apply to this view until you leave or refresh.
+            Disagree with a humor label? Select a different category to adjust your humor
+            preferences. Your changes are saved in this browser.
           </p>
         </div>
       )}
 
       {loading ? (
-        <p className="text-center text-muted-foreground">
-          Loading your likes...
-        </p>
+        <p className="text-center text-muted-foreground">Loading your likes...</p>
       ) : error ? (
-        <p className="text-center text-destructive">
-          {error}
-        </p>
+        <p className="text-center text-destructive">{error}</p>
       ) : captions.length === 0 ? (
         <div className="text-center space-y-4 py-12">
           <ThumbsUp className="w-16 h-16 text-muted-foreground mx-auto" />
-          <p className="text-xl text-muted-foreground">
-            No liked captions yet!
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Start upvoting captions to see them here.
-          </p>
+          <p className="text-xl text-muted-foreground">No liked captions yet!</p>
+          <p className="text-sm text-muted-foreground">Start upvoting captions to see them here.</p>
         </div>
       ) : (
         <div className="w-full max-w-7xl mx-auto p-4">
@@ -240,14 +209,8 @@ export default function MyLikesPage() {
               >
                 <div className="relative bg-[#1a1a1a] rounded-lg overflow-hidden shadow-lg hover:shadow-xl transition-all duration-300 flex flex-col w-full sm:max-w-[350px] sm:mx-auto h-full">
                   <div className="p-3 flex items-center gap-2">
-                    <BrandImage
-                      variant="mark"
-                      alt="Crackd"
-                      className="w-6 h-6"
-                    />
-                    <span className="text-primary text-sm font-bold">
-                      Crackd
-                    </span>
+                    <BrandImage variant="mark" alt="Crackd" className="w-6 h-6" />
+                    <span className="text-primary text-sm font-bold">Crackd</span>
                   </div>
 
                   <div className="px-3 pb-3">
@@ -269,32 +232,18 @@ export default function MyLikesPage() {
                   <div className="p-3 bg-[#1a1a1a] border-t border-white/10 flex items-center justify-between gap-2">
                     <select
                       aria-label="Change humor category"
-                      value={
-                        humorOverrides[caption.id] ??
-                        classifyHumor(caption.content ?? '')
-                      }
+                      value={humorOverrides[caption.id] ?? classifyHumor(caption.content ?? '')}
                       onClick={(event) => event.stopPropagation()}
                       onChange={(event) =>
-                        handleHumorChange(
-                          caption.id,
-                          event.target.value as HumorStyle
-                        )
+                        handleHumorChange(caption.id, event.target.value as HumorStyle)
                       }
                       className="min-w-0 max-w-full flex-1 bg-[#252525] text-gray-200 text-xs capitalize border border-white/20 rounded-md px-2 py-2 cursor-pointer hover:border-primary focus:outline-none focus:border-primary transition-colors"
                     >
                       {HUMOR_STYLES.map((style) => (
-                        <option
-                          key={style}
-                          value={style}
-                          className="capitalize"
-                        >
+                        <option key={style} value={style} className="capitalize">
                           {style
                             .split('-')
-                            .map(
-                              (word) =>
-                                word.charAt(0).toUpperCase() +
-                                word.slice(1)
-                            )
+                            .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
                             .join('-')}{' '}
                           Humor
                         </option>
@@ -314,9 +263,7 @@ export default function MyLikesPage() {
           {visibleCount < captions.length && (
             <div className="flex justify-center mt-8">
               <button
-                onClick={() =>
-                  setVisibleCount((count) => count + 8)
-                }
+                onClick={() => setVisibleCount((count) => count + 8)}
                 className="px-6 py-2 bg-primary/20 hover:bg-primary/30 text-primary rounded-full transition-colors"
               >
                 Load More

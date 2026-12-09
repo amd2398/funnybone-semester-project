@@ -3,8 +3,9 @@
 import { createClient } from '@/utils/supabase/server'
 import { fetchHumorPreferencesAction } from '@/app/actions/captions/fetch-humor-preferences-action'
 import { classifyHumor, type HumorStyle } from '@/lib/classify-humor'
+import type { HumorOverrides } from '@/lib/humor-overrides'
 
-export async function fetchRecommendedCaptionsAction(limit = 50) {
+export async function fetchRecommendedCaptionsAction(limit = 50, overrides: HumorOverrides = {}) {
   const supabase = await createClient()
 
   // 1. Identify the current user.
@@ -16,8 +17,8 @@ export async function fetchRecommendedCaptionsAction(limit = 50) {
     return []
   }
 
-  // 2. Retrieve the user's humor preferences.
-  const preferences = await fetchHumorPreferencesAction()
+  // 2. Retrieve humor preferences using corrected labels.
+  const preferences = await fetchHumorPreferencesAction(overrides)
 
   const preferenceScores = new Map<HumorStyle, number>(
     preferences.map((preference) => [preference.style, preference.count])
@@ -72,7 +73,10 @@ export async function fetchRecommendedCaptionsAction(limit = 50) {
     )
     .eq('is_public', true)
     .eq('images.is_public', true)
-    .order('like_count', { ascending: false, nullsFirst: false })
+    .order('like_count', {
+      ascending: false,
+      nullsFirst: false,
+    })
     .order('created_datetime_utc', { ascending: false })
     .limit(500)
 
