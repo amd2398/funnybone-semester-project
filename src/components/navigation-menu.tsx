@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -7,14 +8,13 @@ import { cn } from "@/lib/utils";
 export default function NavigationMenu() {
   const pathname = usePathname();
 
-  // Content browsing items (public discovery + personal collection)
   const navItems = [
-    { label: 'Top 100', href: '/' },
-    { label: 'Favorites', href: '/favorites' },
-    { label: 'My Likes', href: '/my-likes' },
-    { label: 'For You', href: '/for-you' },
-    { label: 'Images', href: '/my-images' },
-  ]
+    { label: "General", href: "/" },
+    { label: "For You", href: "/for-you" },
+    { label: "My Likes", href: "/my-likes" },
+    { label: "Favorites", href: "/favorites" },
+    { label: "Images", href: "/my-images" },
+  ];
 
   return (
     <nav className="hidden sm:flex items-center space-x-2 lg:space-x-4 mx-6">
@@ -37,6 +37,18 @@ export default function NavigationMenu() {
           </Link>
         );
       })}
+
+      <Link
+        href="/new"
+        className={cn(
+          "inline-flex items-center justify-center whitespace-nowrap",
+          "rounded-md bg-primary px-4 py-2",
+          "text-sm font-medium text-primary-foreground",
+          "transition-colors hover:bg-primary/90"
+        )}
+      >
+        + Create
+      </Link>
     </nav>
   );
 }
