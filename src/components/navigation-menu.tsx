@@ -9,12 +9,11 @@ export default function NavigationMenu() {
   const pathname = usePathname();
 
   const navItems = [
-    { label: "General", href: "/" },
-    { label: "For You", href: "/for-you" },
-    { label: "My Likes", href: "/my-likes" },
-    { label: "Favorites", href: "/favorites" },
-    { label: "Images", href: "/my-images" },
-  ];
+    { label: 'General', href: '/' },
+    { label: 'For You', href: '/for-you' },
+    { label: 'My Collection', href: '/my-collection' },
+    { label: 'Images', href: '/my-images' },
+  ]
 
   return (
     <nav className="hidden sm:flex items-center space-x-2 lg:space-x-4 mx-6">
