@@ -612,18 +612,7 @@ export default function PopularCaptionsPage() {
         />
       )}
 
-      {/* New Post button */}
-      <div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-40 sm:hidden">
-        <a
-          href="/new"
-          className="flex items-center justify-center w-48 h-12 rounded-full
-                    bg-primary text-primary-foreground font-bold text-lg shadow-lg
-                    hover:bg-primary/90 transition-colors duration-200
-                    select-none"
-        >
-          New Post
-        </a>
-      </div>
+
       {/* Login Prompt Modal */}
       <LoginPromptModal
         open={showLoginPrompt}
